@@ -1,0 +1,458 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'ferhat.krnn65@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isCoupleMember(coupleId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/couples/$(coupleId)) &&
+             (request.auth.uid in get(/databases/$(database)/documents/couples/$(coupleId)).data.memberUids);
+    }
+
+    function isCoupleOwner(coupleId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/couples/$(coupleId)) &&
+             get(/databases/$(database)/documents/couples/$(coupleId)).data.ownerUid == request.auth.uid;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('coupleId' in data) || (data.coupleId is string && data.coupleId.size() <= 128));
+    }
+
+    function isValidInviteCode(data, codeId) {
+      return data.code is string && data.code == codeId && data.code.size() >= 4 && data.code.size() <= 16 &&
+             data.coupleId is string && isValidId(data.coupleId) &&
+             data.coupleName is string && data.coupleName.size() >= 1 && data.coupleName.size() <= 60 &&
+             data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128;
+    }
+
+    function isValidCouple(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             (!('partnerUid' in data) || (data.partnerUid is string && data.partnerUid.size() >= 1 && data.partnerUid.size() <= 128)) &&
+             data.coupleName is string && data.coupleName.size() >= 1 && data.coupleName.size() <= 60 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 40 &&
+             data.partnerName is string && data.partnerName.size() >= 1 && data.partnerName.size() <= 40 &&
+             data.startDateMillis is int && data.startDateMillis > 0 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 16 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 2 &&
+             (data.memberUids[0] is string) &&
+             data.ownerMood is string && data.ownerMood.size() <= 40 &&
+             data.ownerStatus is string && data.ownerStatus.size() <= 120 &&
+             data.partnerMood is string && data.partnerMood.size() <= 40 &&
+             data.partnerStatus is string && data.partnerStatus.size() <= 120 &&
+             data.pulseCount is int && data.pulseCount >= 0 &&
+             data.lastPulseByUid is string && data.lastPulseByUid.size() <= 128 &&
+             data.lastPulseByName is string && data.lastPulseByName.size() <= 40 &&
+             (!('lastPulseAt' in data) || isValidTimestamp(data.lastPulseAt)) &&
+             data.adminPin is string && data.adminPin.size() >= 4 && data.adminPin.size() <= 12;
+    }
+
+    function isValidWheelSlice(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 50 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 30 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 9 &&
+             data.emoji is string && data.emoji.size() <= 12 &&
+             data.weight is int && data.weight >= 1 && data.weight <= 10;
+    }
+
+    function isValidSpinHistory(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.spunByUid is string && data.spunByUid.size() >= 1 && data.spunByUid.size() <= 128 &&
+             data.spunByName is string && data.spunByName.size() >= 1 && data.spunByName.size() <= 40 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 30 &&
+             data.resultTitle is string && data.resultTitle.size() >= 1 && data.resultTitle.size() <= 50 &&
+             data.resultEmoji is string && data.resultEmoji.size() <= 12;
+    }
+
+    function isValidLoveNote(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+             data.title is string && data.title.size() <= 80 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 1000 &&
+             data.colorTag is string && data.colorTag.size() >= 1 && data.colorTag.size() <= 20 &&
+             data.pinned is bool &&
+             data.heartCount is int && data.heartCount >= 0;
+    }
+
+    function isValidCoupleMemory(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.story is string && data.story.size() >= 1 && data.story.size() <= 1500 &&
+             data.location is string && data.location.size() <= 80 &&
+             data.memoryDateMillis is int && data.memoryDateMillis > 0 &&
+             data.moodTag is string && data.moodTag.size() >= 1 && data.moodTag.size() <= 30 &&
+             data.favorite is bool;
+    }
+
+    function isValidBucketItem(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 30 &&
+             data.completed is bool &&
+             data.completedByName is string && data.completedByName.size() <= 40;
+    }
+
+    function isValidLoveCoupon(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.creatorUid is string && data.creatorUid.size() >= 1 && data.creatorUid.size() <= 128 &&
+             data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 40 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.description is string && data.description.size() <= 200 &&
+             data.emoji is string && data.emoji.size() <= 12 &&
+             data.redeemed is bool &&
+             data.redeemedByName is string && data.redeemedByName.size() <= 40;
+    }
+
+    function isValidCountdownEvent(data) {
+      return data.coupleId is string && isValidId(data.coupleId) &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.targetDateMillis is int && data.targetDateMillis > 0 &&
+             data.emoji is string && data.emoji.size() <= 12;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'coupleId', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       (request.auth.uid == userId || isAdmin()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'coupleId', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    match /inviteCodes/{code} {
+      allow get: if isSignedIn() && isValidId(code);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(code) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['code', 'coupleId', 'coupleName', 'ownerUid', 'createdAt']) &&
+                       incoming().keys().hasOnly(['code', 'coupleId', 'coupleName', 'ownerUid', 'createdAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidInviteCode(incoming(), code) &&
+                       isCoupleOwner(incoming().coupleId);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(code) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    match /couples/{coupleId} {
+      allow get: if isSignedIn() && isValidId(coupleId) && (request.auth.uid in existing().memberUids || isAdmin());
+      allow list: if isSignedIn() && (request.auth.uid in existing().memberUids || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(coupleId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       !('partnerUid' in incoming()) &&
+                       incoming().keys().hasAll([
+                         'ownerUid', 'coupleName', 'ownerName', 'partnerName', 'startDateMillis',
+                         'inviteCode', 'memberUids', 'ownerMood', 'ownerStatus', 'partnerMood',
+                         'partnerStatus', 'pulseCount', 'lastPulseByUid', 'lastPulseByName',
+                         'adminPin', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerUid', 'partnerUid', 'coupleName', 'ownerName', 'partnerName', 'startDateMillis',
+                         'inviteCode', 'memberUids', 'ownerMood', 'ownerStatus', 'partnerMood',
+                         'partnerStatus', 'pulseCount', 'lastPulseByUid', 'lastPulseByName',
+                         'lastPulseAt', 'adminPin', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidCouple(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(coupleId) &&
+                       isValidCouple(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         isAdmin() ||
+                         // Action 1: Second partner joins via invite code
+                         (
+                           !('partnerUid' in existing()) &&
+                           existing().memberUids.size() == 1 &&
+                           request.auth.uid != existing().ownerUid &&
+                           incoming().partnerUid == request.auth.uid &&
+                           incoming().memberUids == [existing().ownerUid, request.auth.uid] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['partnerUid', 'partnerName', 'memberUids', 'updatedAt'])
+                         ) ||
+                         // Action 2: Live mood / status / love pulse update by a member
+                         (
+                           (request.auth.uid in existing().memberUids) &&
+                           incoming().memberUids == existing().memberUids &&
+                           ((!('partnerUid' in existing()) && !('partnerUid' in incoming())) ||
+                            (('partnerUid' in existing()) && ('partnerUid' in incoming()) && incoming().partnerUid == existing().partnerUid)) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'ownerMood', 'ownerStatus', 'partnerMood', 'partnerStatus',
+                             'pulseCount', 'lastPulseByUid', 'lastPulseByName', 'lastPulseAt', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 3: Couple settings / admin panel update by member (membership immutable)
+                         (
+                           (request.auth.uid in existing().memberUids) &&
+                           incoming().memberUids == existing().memberUids &&
+                           ((!('partnerUid' in existing()) && !('partnerUid' in incoming())) ||
+                            (('partnerUid' in existing()) && ('partnerUid' in incoming()) && incoming().partnerUid == existing().partnerUid)) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'coupleName', 'ownerName', 'partnerName', 'startDateMillis', 'inviteCode',
+                             'pulseCount', 'lastPulseByUid', 'lastPulseByName', 'lastPulseAt', 'adminPin', 'updatedAt'
+                           ])
+                         ) ||
+                         // Action 4: Owner unlinks second partner in admin panel
+                         (
+                           request.auth.uid == existing().ownerUid &&
+                           !('partnerUid' in incoming()) &&
+                           incoming().memberUids == [existing().ownerUid] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['partnerUid', 'memberUids', 'partnerName', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(coupleId) && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      // --- Couple Subcollections ---
+
+      match /wheelSlices/{sliceId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(sliceId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(sliceId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'authorUid', 'title', 'category', 'colorHex', 'emoji', 'weight', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'authorUid', 'title', 'category', 'colorHex', 'emoji', 'weight', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidWheelSlice(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(sliceId) &&
+                         isValidWheelSlice(incoming()) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'colorHex', 'emoji', 'weight', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(sliceId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+
+      match /spinHistory/{spinId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(spinId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(spinId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().spunByUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'spunByUid', 'spunByName', 'category', 'resultTitle', 'resultEmoji', 'createdAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'spunByUid', 'spunByName', 'category', 'resultTitle', 'resultEmoji', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidSpinHistory(incoming());
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(spinId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+
+      match /notes/{noteId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(noteId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(noteId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'authorUid', 'authorName', 'title', 'content', 'colorTag', 'pinned', 'heartCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'authorUid', 'authorName', 'title', 'content', 'colorTag', 'pinned', 'heartCount', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidLoveNote(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(noteId) &&
+                         isValidLoveNote(incoming()) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'colorTag', 'pinned', 'heartCount', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(noteId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(memoryId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(memoryId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'authorUid', 'authorName', 'title', 'story', 'location', 'memoryDateMillis', 'moodTag', 'favorite', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'authorUid', 'authorName', 'title', 'story', 'location', 'memoryDateMillis', 'moodTag', 'favorite', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCoupleMemory(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(memoryId) &&
+                         isValidCoupleMemory(incoming()) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'story', 'location', 'memoryDateMillis', 'moodTag', 'favorite', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(memoryId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+
+      match /bucketItems/{itemId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(itemId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(itemId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'authorUid', 'title', 'category', 'completed', 'completedByName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'authorUid', 'title', 'category', 'completed', 'completedByName', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidBucketItem(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(itemId) &&
+                         isValidBucketItem(incoming()) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'completed', 'completedByName', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(itemId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+
+      match /coupons/{couponId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(couponId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(couponId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().creatorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'creatorUid', 'creatorName', 'title', 'description', 'emoji', 'redeemed', 'redeemedByName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'creatorUid', 'creatorName', 'title', 'description', 'emoji', 'redeemed', 'redeemedByName', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidLoveCoupon(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(couponId) &&
+                         isValidLoveCoupon(incoming()) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().creatorUid == existing().creatorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'emoji', 'redeemed', 'redeemedByName', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(couponId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+
+      match /countdowns/{countdownId} {
+        allow get: if isSignedIn() && isValidId(coupleId) && isValidId(countdownId) && (isCoupleMember(coupleId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(coupleId) && (isCoupleMember(coupleId) || isAdmin());
+        allow create: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(countdownId) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == coupleId &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['coupleId', 'authorUid', 'title', 'targetDateMillis', 'emoji', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['coupleId', 'authorUid', 'title', 'targetDateMillis', 'emoji', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCountdownEvent(incoming());
+        allow update: if isSignedIn() &&
+                         isValidId(coupleId) &&
+                         isValidId(countdownId) &&
+                         isValidCountdownEvent(incoming()) &&
+                         (isCoupleMember(coupleId) || isAdmin()) &&
+                         incoming().coupleId == existing().coupleId &&
+                         incoming().authorUid == existing().authorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'targetDateMillis', 'emoji', 'updatedAt']);
+        allow delete: if isSignedIn() && isValidId(coupleId) && isValidId(countdownId) && (isCoupleMember(coupleId) || isAdmin());
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_name">Gamfer</string>
+    <string name="tagline_couple">İkimizin Özel Dünyası</string>
+    <string name="nav_home">Aşkımız</string>
+    <string name="nav_memories">Anılar</string>
+    <string name="nav_wheel">Çark</string>
+    <string name="nav_chat">Sohbet</string>
+    <string name="nav_board">Ortak Alan</string>
+    <string name="nav_profile">Biz</string>
+    <string name="error_generic">Bir sorun oluştu. Lütfen tekrar deneyin.</string>
+    <string name="content_desc_hero_banner">Gamfer romantik arka plan görseli</string>
+    <string name="widget_love_counter_name">Gamfer Aşk Sayacı</string>
+    <string name="widget_love_counter_desc">Sevgililer Günü veya tanışma tarihinden itibaren geçen süreyi gün, saat ve dakika olarak gösterir.</string>
+    <string name="widget_refresh_desc">Aşk sayacını yenile</string>
+</resources>

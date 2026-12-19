@@ -1,0 +1,6 @@
+{
+  "name": "Gamfer",
+  "description": "Sevgilinizle ortak kullanabileceğiniz aşk sayacı, karar çarkı, anılar, notlar ve gizli yönetim paneli içeren özel çift uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,223 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and current couple room pointer.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Optional user email." },
+        "coupleId": { "type": "string", "description": "Active couple room ID if joined." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "InviteCode": {
+      "title": "InviteCode",
+      "description": "Direct lookup document mapping a 6-character invite code to a coupleId.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "description": "Uppercase alphanumeric invite code matching document ID." },
+        "coupleId": { "type": "string", "description": "Target couple room ID." },
+        "coupleName": { "type": "string", "description": "Couple space title shown on join preview." },
+        "ownerUid": { "type": "string", "description": "UID of the couple creator." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." }
+      },
+      "required": ["code", "coupleId", "coupleName", "ownerUid", "createdAt"]
+    },
+    "CoupleSpace": {
+      "title": "CoupleSpace",
+      "description": "Shared online space for two partners including love counter, moods, pulse, and admin PIN.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Creator UID." },
+        "partnerUid": { "type": "string", "description": "Optional second partner UID once joined." },
+        "coupleName": { "type": "string", "description": "Title of the couple space." },
+        "ownerName": { "type": "string", "description": "Nickname of partner 1." },
+        "partnerName": { "type": "string", "description": "Nickname of partner 2." },
+        "startDateMillis": { "type": "integer", "description": "Relationship start timestamp in epoch milliseconds." },
+        "inviteCode": { "type": "string", "description": "Active invite code for joining." },
+        "memberUids": { "type": "array", "description": "List of 1 to 2 partner UIDs." },
+        "ownerMood": { "type": "string", "description": "Current mood label for partner 1." },
+        "ownerStatus": { "type": "string", "description": "Short live status message for partner 1." },
+        "partnerMood": { "type": "string", "description": "Current mood label for partner 2." },
+        "partnerStatus": { "type": "string", "description": "Short live status message for partner 2." },
+        "pulseCount": { "type": "integer", "description": "Total 'Seni Özledim' love pulses sent." },
+        "lastPulseByUid": { "type": "string", "description": "UID of partner who sent the last pulse." },
+        "lastPulseByName": { "type": "string", "description": "Name of partner who sent the last pulse." },
+        "lastPulseAt": { "type": "string", "format": "date-time", "description": "Server timestamp of the last pulse." },
+        "adminPin": { "type": "string", "description": "4-12 digit PIN protecting the secret admin panel." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "ownerUid", "coupleName", "ownerName", "partnerName", "startDateMillis",
+        "inviteCode", "memberUids", "ownerMood", "ownerStatus", "partnerMood",
+        "partnerStatus", "pulseCount", "lastPulseByUid", "lastPulseByName",
+        "adminPin", "createdAt", "updatedAt"
+      ]
+    },
+    "WheelSlice": {
+      "title": "WheelSlice",
+      "description": "Customizable slice on the shared decision wheel.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "emoji": { "type": "string" },
+        "weight": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "authorUid", "title", "category", "colorHex", "emoji", "weight", "createdAt", "updatedAt"]
+    },
+    "SpinHistoryEntry": {
+      "title": "SpinHistoryEntry",
+      "description": "Record of a wheel spin shared with both partners.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "spunByUid": { "type": "string" },
+        "spunByName": { "type": "string" },
+        "category": { "type": "string" },
+        "resultTitle": { "type": "string" },
+        "resultEmoji": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "spunByUid", "spunByName", "category", "resultTitle", "resultEmoji", "createdAt"]
+    },
+    "LoveNote": {
+      "title": "LoveNote",
+      "description": "Shared love note or letter pinned in the couple board.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "content": { "type": "string" },
+        "colorTag": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "heartCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "authorUid", "authorName", "title", "content", "colorTag", "pinned", "heartCount", "createdAt", "updatedAt"]
+    },
+    "CoupleMemory": {
+      "title": "CoupleMemory",
+      "description": "Dated romantic memory entry in the shared timeline.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "authorName": { "type": "string" },
+        "title": { "type": "string" },
+        "story": { "type": "string" },
+        "location": { "type": "string" },
+        "memoryDateMillis": { "type": "integer" },
+        "moodTag": { "type": "string" },
+        "favorite": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "authorUid", "authorName", "title", "story", "location", "memoryDateMillis", "moodTag", "favorite", "createdAt", "updatedAt"]
+    },
+    "BucketItem": {
+      "title": "BucketItem",
+      "description": "Shared bucket list goal or date idea.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "completedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "authorUid", "title", "category", "completed", "completedByName", "createdAt", "updatedAt"]
+    },
+    "LoveCoupon": {
+      "title": "LoveCoupon",
+      "description": "Redeemable couple love coupon.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "creatorUid": { "type": "string" },
+        "creatorName": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "emoji": { "type": "string" },
+        "redeemed": { "type": "boolean" },
+        "redeemedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "creatorUid", "creatorName", "title", "description", "emoji", "redeemed", "redeemedByName", "createdAt", "updatedAt"]
+    },
+    "CountdownEvent": {
+      "title": "CountdownEvent",
+      "description": "Special upcoming date countdown shared by the couple.",
+      "type": "object",
+      "properties": {
+        "coupleId": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "title": { "type": "string" },
+        "targetDateMillis": { "type": "integer" },
+        "emoji": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["coupleId", "authorUid", "title", "targetDateMillis", "emoji", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and coupleId link."
+    },
+    "/inviteCodes/{code}": {
+      "schema": { "$ref": "#/entities/InviteCode" },
+      "description": "Invite code lookup mapping to coupleId."
+    },
+    "/couples/{coupleId}": {
+      "schema": { "$ref": "#/entities/CoupleSpace" },
+      "description": "Shared couple space document."
+    },
+    "/couples/{coupleId}/wheelSlices/{sliceId}": {
+      "schema": { "$ref": "#/entities/WheelSlice" },
+      "description": "Slices for the couple decision wheel."
+    },
+    "/couples/{coupleId}/spinHistory/{spinId}": {
+      "schema": { "$ref": "#/entities/SpinHistoryEntry" },
+      "description": "History of wheel spin results."
+    },
+    "/couples/{coupleId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/LoveNote" },
+      "description": "Shared love notes."
+    },
+    "/couples/{coupleId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/CoupleMemory" },
+      "description": "Shared memories timeline."
+    },
+    "/couples/{coupleId}/bucketItems/{itemId}": {
+      "schema": { "$ref": "#/entities/BucketItem" },
+      "description": "Shared bucket list items."
+    },
+    "/couples/{coupleId}/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/LoveCoupon" },
+      "description": "Shared love coupons."
+    },
+    "/couples/{coupleId}/countdowns/{countdownId}": {
+      "schema": { "$ref": "#/entities/CountdownEvent" },
+      "description": "Shared special day countdowns."
+    }
+  }
+}
